@@ -6,7 +6,6 @@
 #+OPTIONS: toc:nil title:nil
 
 * Strategy
-
 We parse the Karuta code using a hand-written [[https://en.wikipedia.org/wiki/Recursive_descent_parser][recursive-descent parser]]. The implementation is based on a grammar written
 using the [[https://bford.info/pub/lang/peg.pdf][PEG]] formalism, but since we factor out some common structures into high-level helper functions we end up with
 a flavor of [[https://en.wikipedia.org/wiki/Parser_combinator][parser combinators]]. While some of those helper functions behave like PEG primitives, others are in fact
@@ -204,7 +203,9 @@ expr <- whitespace_and_comments
   (integer
    / !integer (variable
                / !variable (func
-                            / !func list)))
+                            / !func (string
+                                     / !string (binary
+                                                / !binary list)))))
 
 func <- func_label
  ((&left_bracket / &left_paren) (prolog_elements / karuta_elements)
@@ -215,8 +216,18 @@ func_label <- (atom colon)* (quoted_atom / atom)
 atom <- [a-z] ([a-zA-Z0-9] / '_' / '-')*
 variable <- ('_' / [A-Z]) ([a-zA-Z0-9] / '_')*
 quoted_atom <- "'" (!"'" !'\n' .)* "'"
+string <- "\"" (!"\"" !'\n' .)* "\""
 
-integer <- '-'? [0-9]+
+digits <- [0-9]+
+
+integer <- '-'? digits
+decimal <- '.' digits
+
+binary_element <- (integer / !integer string) whitespace_and_comments
+
+binary <- "<<" whitespace_and_comments
+  (binary_element whitespace_and_comments ("," whitespace_and_comments binary_element)* )?
+  ">>" whitespace_and_comments
 
 list <- left_bracket whitespace_and_comments
   (right_bracket
@@ -261,7 +272,6 @@ horizontal_whitespace <- (' ' / '\t')+
 colon <- ':'
 percent <- '%'
 hash <- '#'
-single_quote <- "'"
 comma <- ','
 period <- '.'
 pipe <- '|'
